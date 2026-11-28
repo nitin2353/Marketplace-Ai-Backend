@@ -72,7 +72,7 @@ exports.createOrder = async (req, res) => {
             items: cart_items // Pass items if provided (for Buy Now)
         }, req.body);
 
-   
+
         if (data.success)
             return res.status(201).json({
                 success: true,
@@ -333,8 +333,8 @@ exports.updateOrderStatus = async (req, res) => {
 
         const modified_by = req.user?.id || null;
         const pickup_request_payload = req.body;
-        const { order_ids } =  pickup_request_payload;
-        const { status } =  pickup_request_payload;
+        const { order_ids } = pickup_request_payload;
+        const { status } = pickup_request_payload;
         const allowedStatuses = [
             "placed",
             "confirmed",
@@ -472,7 +472,7 @@ exports.cancelOrder = async (req, res) => {
         if (order.order_status === 'delivered' || order.order_status === 'cancelled') {
             return res.status(400).json({ success: false, message: `Cannot cancel order in ${order.order_status} state` });
         }
-      
+
         const data = await orderService.cancelOrder(order_id, user_id, order);
 
         return res.status(200).json({
@@ -488,6 +488,181 @@ exports.cancelOrder = async (req, res) => {
         });
     }
 };
+
+
+
+exports.cancelBulkOrder = async (req, res) => {
+    try {
+        const user_id = req.user?.id;
+        const { order_ids, status } = req.body;
+
+        if (!user_id) {
+            return res.status(401).json({
+                success: false,
+                message: "Unauthorized user"
+            });
+        }
+
+        // Validate status
+        const allowedStatuses = [
+            "cancelled"
+        ];
+
+        const requestedStatus = String(status || "").toLowerCase();
+
+        if (!allowedStatuses.includes(requestedStatus)) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid order status"
+            });
+        }
+
+        // Support comma-separated IDs
+        const rawIds = Array.isArray(order_ids)
+            ? order_ids
+            : String(order_ids || "").split(",");
+
+        const uniqueOrderIds = [
+            ...new Set(
+                rawIds
+                    .map(id => String(id).trim())
+                    .filter(Boolean)
+            )
+        ];
+
+
+        if (!uniqueOrderIds.length) {
+            return res.status(400).json({
+                success: false,
+                message: "Please provide at least one order ID"
+            });
+        }
+
+        const MAX_BULK_ORDERS = 50;
+
+        if (uniqueOrderIds.length > MAX_BULK_ORDERS) {
+            return res.status(400).json({
+                success: false,
+                message: `Maximum ${MAX_BULK_ORDERS} orders can be processed at once`
+            });
+        }
+
+        const successful = [];
+        const failed = [];
+
+        const CONCURRENCY_LIMIT = 5;
+
+        // Process in controlled batches
+        for (
+            let i = 0;
+            i < uniqueOrderIds.length;
+            i += CONCURRENCY_LIMIT
+        ) {
+            const batch = uniqueOrderIds.slice(
+                i,
+                i + CONCURRENCY_LIMIT
+            );
+
+
+            const results = await Promise.all(
+                batch.map(async (order_id) => {
+                    try {
+                        // Verify ownership
+                        const order = await orderService.getCustomerOrderByIdForBulkOrderCancel(
+                            order_id
+                        );
+                        if (!order) {
+                            return {
+                                success: false,
+                                order_id,
+                                message: "Order not found or unauthorized"
+                            };
+                        }
+
+                        const currentStatus = String(
+                            order.order_status || ""
+                        ).toLowerCase();
+
+                        if (
+                            currentStatus === "delivered" ||
+                            currentStatus === "cancelled"
+                        ) {
+                            return {
+                                success: false,
+                                order_id,
+                                message: `Cannot cancel order in ${currentStatus} state`
+                            };
+                        }
+
+                        // Cancel order
+                        const data = await orderService.cancelOrder(
+                            order_id,
+                            user_id,
+                            order
+                        );
+
+                        return {
+                            success: true,
+                            order_id,
+                            status: requestedStatus,
+                            data
+                        };
+
+                    } catch (error) {
+                        console.error(
+                            `BULK CANCEL ERROR [${order_id}]:`,
+                            error
+                        );
+
+                        return {
+                            success: false,
+                            order_id,
+                            message: error.message || "Failed to cancel order"
+                        };
+                    }
+                })
+            );
+
+            results.forEach(result => {
+                if (result.success) {
+                    successful.push(result);
+                } else {
+                    failed.push(result);
+                }
+            });
+        }
+
+        const summary = {
+            total: uniqueOrderIds.length,
+            successful: successful.length,
+            failed: failed.length
+        };
+
+        return res.status(200).json({
+            success: failed.length === 0,
+            message:
+                failed.length === 0
+                    ? "All orders cancelled successfully"
+                    : successful.length === 0
+                        ? "No orders could be cancelled"
+                        : "Some orders cancelled successfully",
+            summary,
+            data: {
+                successful,
+                failed
+            }
+        });
+
+    } catch (err) {
+        console.error("CANCEL BULK ORDER ERROR:", err);
+
+        return res.status(500).json({
+            success: false,
+            message: "Internal Server Error"
+        });
+    }
+};
+
 // =====================================
 // BUY NOW (PREVIEW)
 // =====================================

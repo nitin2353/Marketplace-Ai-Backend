@@ -17,9 +17,12 @@ const delhiveryClient = axios.create({
 
 
 
+
 const checkPincode = async (pincode) => {
     try {
-        if (!/^\d{6}$/.test(String(pincode))) {
+        const cleanPincode = String(pincode).trim();
+
+        if (!/^\d{6}$/.test(cleanPincode)) {
             throw new Error("Invalid 6 digit pincode");
         }
 
@@ -27,7 +30,7 @@ const checkPincode = async (pincode) => {
             "/c/api/pin-codes/json/",
             {
                 params: {
-                    filter_codes: pincode
+                    filter_codes: cleanPincode
                 }
             }
         );
@@ -43,6 +46,7 @@ const checkPincode = async (pincode) => {
         throw error;
     }
 };
+
 
 
 const createShipment = async (input, order_id) => {
@@ -376,18 +380,19 @@ const cancelShipment = async ({
         }
 
         // STEP 4: Call Delhivery cancellation API
+
         const response = await axios.post(
-            process.env.DELHIVERY_BASE_URL,
+            `${process.env.DELHIVERY_BASE_URL}/api/p/edit`,
             payload,
             {
                 headers: {
+                    Authorization: `Token ${process.env.DELHIVERY_TOKEN}`,
                     "Content-Type": "application/json",
                     Accept: "application/json"
                 },
                 timeout: 30000
             }
         );
-
         const result = response?.data;
 
         // STEP 5: Check API-level success

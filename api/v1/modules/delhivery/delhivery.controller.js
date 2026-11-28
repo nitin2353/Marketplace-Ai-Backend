@@ -7,6 +7,7 @@ const { normalizeShiprocketPayload, generatePickupLocation, prepareDelhiveryShip
 
 
 
+
 exports.checkPincodeServiceability = async (req, res) => {
     try {
         const { pincode } = req.body;
@@ -26,9 +27,20 @@ exports.checkPincodeServiceability = async (req, res) => {
         const available = deliveryCodes.some((item) => {
             const postalCode = item?.postal_code;
 
+            if (!postalCode) return false;
+
+            const remarks = String(postalCode.remarks || "")
+                .trim()
+                .toLowerCase();
+
+            // Reject embargoed pincodes
+            if (remarks.includes("embargo")) {
+                return false;
+            }
+
             return (
-                String(postalCode?.pin) === String(pincode) &&
-                postalCode?.pickup === "Y"
+                String(postalCode.pin) === String(pincode).trim() &&
+                String(postalCode.pickup).toUpperCase() === "Y"
             );
         });
 
@@ -36,8 +48,8 @@ exports.checkPincodeServiceability = async (req, res) => {
             success: true,
             available,
             message: available
-                ? "Pickup service is available"
-                : "Pickup service is not available"
+                ? "service is available"
+                : "service is not available"
         });
 
     } catch (error) {
@@ -329,7 +341,7 @@ exports.createDelhiveryOrder = async (data, order_ids = []) => {
                             Boolean(element?.waybill?.trim())
                         )
                     );
-        
+
 
                     const shipmentSuccess =
                         packages.length > 0 &&

@@ -30,4 +30,7 @@ router.patch("/:order_id/payment-status", authMiddleware, controller.updatePayme
 router.patch("/:order_id/verify-payment", authMiddleware, controller.verifyOrderPayment);
 router.patch("/:order_id/cancel", authMiddleware, controller.cancelOrder);
 
+//bulk order cancel
+router.patch("/bulk-cancel", authMiddleware, controller.cancelBulkOrder);
+
 module.exports = router;

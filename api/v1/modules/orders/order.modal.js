@@ -802,7 +802,6 @@ exports.createOrderFromCart = async ({
 
         try {
             const response = await createDelhiveryOrder(data, order_ids);
-
             return {
                 success: response.success,
                 message: response.message,
@@ -885,6 +884,60 @@ exports.getCustomerOrderById = async (user_id, order_id) => {
         WHERE id = $1 AND user_id = $2
         `,
         [order_id, user_id]
+    );
+
+    if (orderRes.rows.length === 0) {
+        return null;
+    }
+
+    const order = orderRes.rows[0];
+
+
+    const itemsRes = await pool.query(
+        `
+        SELECT oi.*, p.is_return, p.is_replace, p.return_replace_duration, oi.waybill, p.seller_id
+        FROM public.order_items oi
+        LEFT JOIN public.products p ON p.id = oi.product_id
+        WHERE oi.order_id = $1
+        ORDER BY oi.created_time ASC
+        `,
+        [order_id]
+    );
+
+    const addressRes = await pool.query(
+        `
+        SELECT *
+        FROM public.order_address_snapshot
+        WHERE order_id = $1
+        `,
+        [order_id]
+    );
+
+    const userRes = await pool.query(
+        `
+        SELECT *
+        FROM public.order_user_snapshot
+        WHERE order_id = $1
+        `,
+        [order_id]
+    );
+
+    return {
+        ...order,
+        items: itemsRes.rows,
+        address_snapshot: addressRes.rows[0] || null,
+        user_snapshot: userRes.rows[0] || null
+    };
+};
+
+exports.getCustomerOrderByIdForBulkOrderCancel = async (order_id) => {
+    const orderRes = await pool.query(
+        `
+        SELECT *
+        FROM public.orders
+        WHERE id = $1
+        `,
+        [order_id]
     );
 
     if (orderRes.rows.length === 0) {
