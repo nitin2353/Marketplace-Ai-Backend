@@ -66,7 +66,7 @@ exports.createRazorpayOrder = async ({
         await client.query("COMMIT");
 
         return {
-            key: process.env.RAZORPAY_KEY_SECRET,
+            key: process.env.RAZORPAY_KEY_ID,
             razorpay_order_id: razorpayOrder.id,
             amount: razorpayOrder.amount,
             currency: razorpayOrder.currency,
