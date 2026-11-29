@@ -6,8 +6,8 @@ const sellerPaymentModal = require("./seller_payment.modal");
 const { createDelhiveryOrder } = require("../delhivery/delhivery.controller");
 
 const razorpay = new Razorpay({
-    key_id: 'rzp_test_SZiKye10gyvfN1',
-    key_secret: 'N3Os6n4j4He7MqC4pTDrJRyU'
+    key_id: process.env.RAZORPAY_KEY_ID,
+    key_secret:  process.env.RAZORPAY_KEY_SECRET
 });
 
 const generateOrderNumber = () => {
@@ -16,122 +16,6 @@ const generateOrderNumber = () => {
     return `ORD-${timestamp}-${random}`;
 };
 
-const calculateCartTotals = async (client, user_id, discount_percentage = 0, items = null) => {
-    let cartItems = [];
-
-    if (items && items.length > 0) {
-        // BUY NOW FLOW
-        for (const item of items) {
-            const productRes = await client.query(
-                `
-                SELECT 
-                    p.id AS product_id, p.title, p.description, p.base_price, p.brand, 
-                    p.category, p.tag, p.image_url, p.seller_id, p.stock AS product_stock,
-                    v.id AS variant_id, v.color AS variant_color, v.size AS variant_size, 
-                    v.final_price, v.stock AS variant_stock
-                FROM public.products p
-                LEFT JOIN public.product_variants v ON v.id = $2
-                WHERE p.id = $1
-                `,
-                [item.product_id, item.variant_id]
-            );
-
-            if (productRes.rows.length === 0) {
-                throw new Error(`Product not found: ${item.product_id}`);
-            }
-
-            const row = productRes.rows[0];
-            cartItems.push({
-                ...row,
-                total_quantity: item.quantity,
-                variant_id: item.variant_id || null,
-                stock: item.variant_id ? row.variant_stock : row.product_stock
-            });
-        }
-    } else {
-        // NORMAL CART FLOW
-        const cartRes = await client.query(
-            `
-            SELECT 
-                c.id AS cart_id,
-                c.user_id,
-                c.product_id,
-                c.variant_id,
-                c.total_quantity,
-                c.amount,
-    
-                p.title,
-                p.description,
-                p.base_price,
-                p.brand,
-                p.category,
-                p.tag,
-                p.image_url,
-                p.seller_id,
-                p.stock AS product_stock,
-    
-                v.color AS variant_color,
-                v.size AS variant_size,
-                v.final_price,
-                v.stock AS variant_stock
-            FROM public.cart c
-            INNER JOIN public.products p
-                ON p.id = c.product_id
-            LEFT JOIN public.product_variants v
-                ON v.id = c.variant_id
-            WHERE c.user_id = $1
-            ORDER BY c.created_time ASC
-            `,
-            [user_id]
-        );
-
-        if (cartRes.rows.length === 0) {
-            throw new Error("Cart is empty");
-        }
-
-        cartItems = cartRes.rows.map(row => ({
-            ...row,
-            stock: row.variant_id ? row.variant_stock : row.product_stock
-        }));
-    }
-
-    let subtotal = 0;
-    let total_quantity = 0;
-    const total_items = cartItems.length;
-
-    for (const item of cartItems) {
-        const quantity = Number(item.total_quantity || 0);
-        const unit_price = item.variant_id
-            ? Number(item.final_price || 0)
-            : Number(item.base_price || 0);
-
-        const availableStock = item.stock;
-        if (availableStock !== null && availableStock !== undefined) {
-            if (quantity > Number(availableStock)) {
-                throw new Error(`Insufficient stock for product: ${item.title}`);
-            }
-        }
-
-        subtotal += unit_price * quantity;
-        total_quantity += quantity;
-    }
-
-    const discount_amount = subtotal * (Number(discount_percentage || 0) / 100);
-    const delivery_charge = subtotal < 499 ? 50 : 0;
-    const tax_amount = 0;
-    const total_amount = subtotal + delivery_charge + tax_amount - discount_amount;
-
-    return {
-        cartItems,
-        subtotal,
-        total_quantity,
-        total_items,
-        discount_amount,
-        delivery_charge,
-        tax_amount,
-        total_amount
-    };
-};
 
 exports.createRazorpayOrder = async ({
     user_id,
@@ -182,7 +66,7 @@ exports.createRazorpayOrder = async ({
         await client.query("COMMIT");
 
         return {
-            key: 'rzp_test_SZiKye10gyvfN1',
+            key: process.env.RAZORPAY_KEY_SECRET,
             razorpay_order_id: razorpayOrder.id,
             amount: razorpayOrder.amount,
             currency: razorpayOrder.currency,

@@ -13,7 +13,7 @@ exports.createRazorpayOrder = async (req, res) => {
             notes = null,
             cart_items // Added for Buy Now
         } = req.body;
-
+        
 
         const user_id = req.user?.id || req.body.user_id;
 
@@ -45,7 +45,7 @@ exports.createRazorpayOrder = async (req, res) => {
                 message: "Invalid payment method"
             });
         }
-
+        
         const data = await paymentService.createRazorpayOrder({
             user_id,
             address_id,
