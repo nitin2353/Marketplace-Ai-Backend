@@ -209,7 +209,7 @@ const createProductImages = async (productId, imageUrls, userId) => {
 
 const createProduct = async (data) => {
     const client = await pool.connect();
-
+    console.log("data1", data)
     try {
         await client.query("BEGIN");
 
@@ -219,13 +219,13 @@ const createProduct = async (data) => {
             if (typeof value === "string") return value.toLowerCase() === "true";
             return Boolean(value);
         };
-
+console.log("data2", data)
         const parseNumber = (value, defaultValue = null) => {
             if (value === undefined || value === null || value === "") return defaultValue;
             const num = Number(value);
             return Number.isNaN(num) ? defaultValue : num;
         };
-
+console.log("data3", data)
         const parseJSON = (value, defaultValue = null) => {
             if (!value) return defaultValue;
             if (typeof value === "object") return value;
@@ -235,7 +235,7 @@ const createProduct = async (data) => {
                 return defaultValue;
             }
         };
-
+console.log("data4", data)
         const imageUrls =
             Array.isArray(data.imageUrls)
                 ? data.imageUrls
@@ -247,7 +247,7 @@ const createProduct = async (data) => {
                 : parseJSON(data.variants, []);
 
         const customizationFields = parseJSON(data.customization_fields, null);
-
+console.log("data5", data)
         const productQuery = `
             INSERT INTO public.products (
                 seller_id,
