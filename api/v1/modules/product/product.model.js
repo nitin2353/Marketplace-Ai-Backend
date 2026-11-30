@@ -376,7 +376,7 @@ const createProduct = async (data) => {
 
         const productRes = await client.query(productQuery, productValues);
         const product = productRes.rows[0];
-
+        console.log('product', product)
         if (variants.length > 0) {
             const variantQuery = `
                 INSERT INTO public.product_variants (
