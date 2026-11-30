@@ -158,7 +158,7 @@ const createProduct = async (req, res) => {
         const uploadResults = await UTILS.uploadMultiple(req.files);
         const imageUrls = uploadResults.map(file => file.url);
 
-        data.imageUrls = imageUrls;
+        data.imageUrls = JSON.stringify(imageUrls);
         data.userId = userId;
 
 
