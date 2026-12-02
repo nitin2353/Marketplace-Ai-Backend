@@ -151,7 +151,9 @@ exports.getCustomerOrderById = async (req, res) => {
 exports.getSellerOrders = async (req, res) => {
     try {
         const { seller_id } = req.params;
-
+        if(req?.user?.role != 'seller'){
+            return ResponseManager.unauthorized(res);
+        }
         const data = await orderService.getSellerOrders(seller_id);
         return ResponseManager.success(res, "Record Successfully Fetched", data);
     } catch (err) {

@@ -1029,7 +1029,36 @@ exports.getSellerOrders = async (seller_id) => {
         const sellerInfo = await pool.query(
             `
             SELECT 
-                *
+                id,
+                name,
+                email,
+                password,
+                role,
+                created_at,
+                first_name,
+                last_name,
+                phone,
+                gender,
+                notify,
+                business_name,
+                dob,
+                bio,
+                website,
+                avatar,
+                business_type,
+                gstin,
+                store_description,
+                address_line_1,
+                city,
+                state,
+                pincode,
+                country,
+                notification_preferences,
+                status,
+                seller_signature,
+                pickup_serviceable,
+                delhivery_pickup_address_id,
+                delhivery_pickup_code
             FROM public.users u
             WHERE id = $1
             `,

@@ -85,10 +85,10 @@ const getAllProducts = async (role = "customer", id = "") => {
                 FROM products p
                 INNER JOIN users u ON u.id = p.seller_id AND u.pickup_serviceable = true
                 LEFT JOIN product_variants v ON v.product_id = p.id
-                WHERE (
-                    p.status = 'true'
-                    OR p.status = '1'
-                    OR p.status = 'active'
+                WHERE
+                (
+                    p.status IN ('true', '1', 'active')
+                    AND u.status = 'active'
                 )
                 GROUP BY p.id
                 ORDER BY p.created_at DESC;
@@ -209,7 +209,7 @@ const createProductImages = async (productId, imageUrls, userId) => {
 
 const createProduct = async (data) => {
     const client = await pool.connect();
-    console.log("data1", data)
+
     try {
         await client.query("BEGIN");
 
@@ -219,13 +219,13 @@ const createProduct = async (data) => {
             if (typeof value === "string") return value.toLowerCase() === "true";
             return Boolean(value);
         };
-console.log("data2", data)
+
         const parseNumber = (value, defaultValue = null) => {
             if (value === undefined || value === null || value === "") return defaultValue;
             const num = Number(value);
             return Number.isNaN(num) ? defaultValue : num;
         };
-console.log("data3", data)
+
         const parseJSON = (value, defaultValue = null) => {
             if (!value) return defaultValue;
             if (typeof value === "object") return value;
@@ -235,7 +235,7 @@ console.log("data3", data)
                 return defaultValue;
             }
         };
-console.log("data4", data)
+
         const imageUrls =
             Array.isArray(data.imageUrls)
                 ? data.imageUrls
@@ -247,7 +247,7 @@ console.log("data4", data)
                 : parseJSON(data.variants, []);
 
         const customizationFields = parseJSON(data.customization_fields, null);
-console.log("data5", data)
+
         const productQuery = `
             INSERT INTO public.products (
                 seller_id,
@@ -376,7 +376,7 @@ console.log("data5", data)
 
         const productRes = await client.query(productQuery, productValues);
         const product = productRes.rows[0];
-        console.log('product', product)
+
         if (variants.length > 0) {
             const variantQuery = `
                 INSERT INTO public.product_variants (

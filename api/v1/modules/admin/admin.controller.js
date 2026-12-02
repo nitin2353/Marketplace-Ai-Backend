@@ -4,6 +4,11 @@ const adminModel = require("./admin.modal");
 
 exports.getSellers = async (req, res) => {
     try {
+
+        if (req.user.role != 'admin') {
+            return ResponseManager.unauthorized(res);
+        }
+
         const sellers = await adminModel.getAllSellers();
 
         return ResponseManager.success(res, "Seller fetched successfully", sellers);
@@ -16,11 +21,16 @@ exports.getSellers = async (req, res) => {
 
 exports.updateSellerStatus = async (req, res) => {
     try {
+
+        if (req.user.role != 'admin') {
+            return ResponseManager.unauthorized(res);
+        }
+
         const sellerId = req.params.id;
         const status = String(req.body.status || "")
             .trim()
             .toLowerCase();
-        
+
         if (!sellerId) {
             return ResponseManager.badRequest(res, "Seller ID is required");
         }
@@ -48,6 +58,11 @@ exports.updateSellerStatus = async (req, res) => {
 
 exports.getSellerDetails = async (req, res) => {
     try {
+
+        if (req.user.role != 'admin') {
+            return ResponseManager.unauthorized(res);
+        }
+
         const sellerId = String(req.params.id || "").trim();
 
         if (!sellerId) {
@@ -81,6 +96,11 @@ exports.getSellerDetails = async (req, res) => {
 
 exports.updatePaymentStatus = async (req, res) => {
     try {
+
+        if (req.user.role != 'admin') {
+            return ResponseManager.unauthorized(res);
+        }
+
         const { paymentId } = req.params;
         const { status } = req.body;
 
@@ -99,7 +119,7 @@ exports.updatePaymentStatus = async (req, res) => {
                 message: "Invalid payment status.",
             });
         }
-  
+
         const payment = await adminModel.updatePaymentStatus(
             paymentId,
             normalizedStatus
